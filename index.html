@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mystery Solver</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔍</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Hind+Siliguri:wght@400;600;700&family=Spectral:ital,wght@0,400;0,600;0,800;1,400&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="brand" data-i18n-html="brand">Mystery Solver <span>/</span> Bangladesh casebook</div>
+    <div class="controls">
+      <label for="caseSel" class="sr" data-i18n="caseLbl">Case</label>
+      <select id="caseSel"></select>
+      <button class="btn" id="editCase" data-i18n="editCase">Edit case</button>
+      <button class="btn" id="clearEv" data-i18n="clearEv">Clear evidence</button>
+      <button class="btn" id="resetCase" data-i18n="resetCase">Reset case</button>
+      <button class="btn" id="langBtn" data-i18n="langBtn">বাংলা</button>
+    </div>
+  </div>
+
+  <header class="hero">
+    <div>
+      <h1 id="caseTitle"></h1>
+      <p class="brief" id="caseBrief"></p>
+    </div>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+  </header>
+
+  <section>
+    <div class="section-head">
+      <div>
+        <h2 data-i18n="lineupH">The lineup</h2>
+        <p class="sub" data-i18n="lineupSub">Each figure is the probability that this person is the culprit, given the evidence you’ve marked. Drag the prior weight to say who looked suspicious before any clues came in. Select a suspect to see which clues point at them.</p>
+      </div>
+    </div>
+    <div class="lineup" id="lineup"></div>
+  </section>
+
+  <div class="main">
+    <section>
+      <div class="section-head">
+        <div>
+          <h2 data-i18n="boardH">Evidence board</h2>
+          <p class="sub" data-i18n="boardSub">Mark each clue as found or not found once you’ve checked it. Unchecked clues don’t affect the result.</p>
+        </div>
+        <button class="btn primary" id="addClue" data-i18n="addClue">Add clue</button>
+      </div>
+      <div class="clues" id="clues"></div>
+    </section>
+
+    <aside>
+      <div class="panel">
+        <h2 id="whyTitle">Why this suspect</h2>
+        <p class="sub" id="whySub"></p>
+        <ul class="list why" id="why"></ul>
+      </div>
+      <div class="panel">
+        <h2 data-i18n="nextH">Check next</h2>
+        <p class="sub" data-i18n="nextSub">Unchecked clues ranked by how much they’re expected to narrow things down, measured in bits of information.</p>
+        <ul class="list next" id="next"></ul>
+      </div>
+      <div class="panel">
+        <h2 data-i18n="trailH">Reasoning trail</h2>
+        <p class="sub" data-i18n="trailSub">How belief shifted as each clue was marked, in order.</p>
+        <ul class="list trail" id="trail"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <section class="panel" style="margin-top:12px">
+    <h2 data-i18n="netH">The network</h2>
+    <p class="sub" data-i18n="netSub">The culprit determines what really happened (hidden facts). Each fact reaches you through a source that may be wrong. Red string marks the paths carrying evidence. Click a report to cycle its state.</p>
+    <div class="netbox" id="net"></div>
+  </section>
+
+  <div class="how">
+    <p data-i18n-html="how1"><strong style="color:var(--ink)">How the inference works.</strong> For every clue, each suspect has a number: if they did it, how likely is the underlying fact to be true? A source reliability of r means a true fact gets reported with probability r and a false one with probability 1 − r, so the chance of seeing a report given suspect s is r·p + (1 − r)(1 − p). The posterior multiplies each suspect’s prior by the likelihood of every checked clue and normalises. Inference is exact, by enumeration over the culprit node with the hidden facts summed out.</p>
+    <p data-i18n="how2">The “why” panel shows each clue’s likelihood ratio: how much more likely the observation is if the selected suspect did it than if someone else did, weighted by the priors.</p>
+  </div>
+</div>
+
+<dialog id="clueDlg"><div class="dlg">
+  <h3 id="clueDlgTitle">Edit clue</h3>
+  <label class="field"><span data-i18n="clueTextLbl">What was found</span><textarea id="clueText"></textarea></label>
+  <label class="field"><span data-i18n="relLbl">Source reliability</span>
+    <small data-i18n="relHelp">How far you trust the source. 50% means the report tells you nothing; 99% means it’s almost certainly accurate.</small>
+    <div class="rangerow" style="grid-template-columns:minmax(0,1fr) 3.2em"><input type="range" id="clueRel" min="50" max="99"><output id="clueRelOut"></output></div>
+  </label>
+  <div class="field"><span data-i18n="likLbl">If this suspect did it, how likely is the fact to be true?</span>
+    <small data-i18n="likHelp">High means the clue fits them; low means it points away from them.</small>
+    <div id="clueLiks"></div>
+  </div>
+  <div class="dlg-actions">
+    <button class="btn danger" id="clueDel" data-i18n="delClue">Delete clue</button>
+    <div><button class="btn" id="clueCancel" data-i18n="cancel">Cancel</button><button class="btn primary" id="clueSave" data-i18n="saveClue">Save clue</button></div>
+  </div>
+</div></dialog>
+
+<dialog id="susDlg"><div class="dlg">
+  <h3 id="susDlgTitle">Edit suspect</h3>
+  <label class="field"><span data-i18n="nameLbl">Name</span><input type="text" id="susName"></label>
+  <label class="field"><span data-i18n="roleLbl">Role or motive</span><input type="text" id="susRole"></label>
+  <label class="field"><span data-i18n="priorLbl">Prior weight</span><small data-i18n="priorHelp">How suspicious they look before any evidence, from 1 to 10.</small>
+    <div class="rangerow" style="grid-template-columns:minmax(0,1fr) 3.2em"><input type="range" id="susPrior" min="1" max="10"><output id="susPriorOut"></output></div>
+  </label>
+  <div class="dlg-actions">
+    <button class="btn danger" id="susDel" data-i18n="delSus">Remove suspect</button>
+    <div><button class="btn" id="susCancel" data-i18n="cancel">Cancel</button><button class="btn primary" id="susSave" data-i18n="saveSus">Save suspect</button></div>
+  </div>
+</div></dialog>
+
+<dialog id="caseDlg"><div class="dlg">
+  <h3 data-i18n="editCase">Edit case</h3>
+  <label class="field"><span data-i18n="caseTitleLbl">Case title</span><input type="text" id="caseTitleIn"></label>
+  <label class="field"><span data-i18n="briefLbl">Brief</span><textarea id="caseBriefIn" style="font-family:var(--serif)"></textarea></label>
+  <div class="dlg-actions"><span></span>
+    <div><button class="btn" id="caseCancel" data-i18n="cancel">Cancel</button><button class="btn primary" id="caseSave" data-i18n="saveCase">Save case</button></div>
+  </div>
+</div></dialog>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
